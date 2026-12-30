@@ -11,7 +11,7 @@ import GameHeader from '../components/game/GameHeader';
 import TurnIndicator from '../components/game/TurnIndicator';
 import PlayerDice from '../components/game/PlayerDice';
 
-import DeveloperTestPanel from '../components/game/DeveloperTestPanel';
+// import DeveloperTestPanel from '../components/game/DeveloperTestPanel';
 
 export default function GameScreen({ navigation }) {
   const gameState = useGameStore(state => state.gameState);
@@ -84,7 +84,7 @@ export default function GameScreen({ navigation }) {
         hasWinner={!!gameState.winner}
       />
 
-      {__DEV__ && <DeveloperTestPanel />}
+      {/* {__DEV__ && <DeveloperTestPanel />} */}
 
       <View style={styles.boardSection}>
         <View style={styles.diceRow}>
