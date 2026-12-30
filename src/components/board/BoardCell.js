@@ -89,6 +89,7 @@ export default function BoardCell({
   gameState,
   movableTokens,
   moveToken,
+  animatingToken,
 }) {
   const tokensHere = [];
 
@@ -111,13 +112,22 @@ export default function BoardCell({
   const currentPlayer = gameState.players[gameState.currentPlayerIndex];
 
   const renderMovingTokens = () => {
-    if (tokensHere.length === 0) return null;
+    const visibleTokens = tokensHere.filter(
+      ({ player, token }) =>
+        !(
+          animatingToken &&
+          animatingToken.playerId === player.id &&
+          animatingToken.tokenId === token.id
+        ),
+    );
 
-    const total = tokensHere.length;
+    if (visibleTokens.length === 0) return null;
+
+    const total = visibleTokens.length;
 
     // A single pawn keeps the original appearance.
     if (total === 1) {
-      const { player, token } = tokensHere[0];
+      const { player, token } = visibleTokens[0];
 
       const canMove =
         player.id === currentPlayer?.id && movableTokens.includes(token.id);
@@ -136,7 +146,7 @@ export default function BoardCell({
 
     return (
       <View style={styles.pawnCluster}>
-        {tokensHere.map(({ player, token }) => {
+        {visibleTokens.map(({ player, token }) => {
           const canMove =
             player.id === currentPlayer?.id && movableTokens.includes(token.id);
 
@@ -190,13 +200,18 @@ export default function BoardCell({
             { backgroundColor: base.color },
           ]}
         >
-          {token.steps === -1 && (
-            <TokenPawn
-              color={base.color}
-              canMove={canMove}
-              onPress={() => moveToken(token.id)}
-            />
-          )}
+          {token.steps === -1 &&
+            !(
+              animatingToken &&
+              animatingToken.playerId === player.id &&
+              animatingToken.tokenId === token.id
+            ) && (
+              <TokenPawn
+                color={base.color}
+                canMove={canMove}
+                onPress={() => moveToken(token.id)}
+              />
+            )}
         </View>
       );
     }

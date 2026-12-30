@@ -1,8 +1,55 @@
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 
 import BoardCell from './BoardCell';
 import CenterFinish from './CenterFinish';
+import TokenPawn from './TokenPawn';
+
+import { MAIN_PATH, PLAYER_STARTS, HOME_PATHS } from '../../game/boardConfig';
+
+const COLORS = {
+  red: '#E00000',
+  blue: '#073ACB',
+  green: '#008D43',
+  yellow: '#FFD000',
+};
+
+const BASES = {
+  red: [0, 0],
+  blue: [0, 9],
+  green: [9, 0],
+  yellow: [9, 9],
+};
+
+const TOKEN_SLOTS = [
+  [1, 1],
+  [1, 4],
+  [4, 1],
+  [4, 4],
+];
+
+const getPosition = (color, steps) => {
+  if (steps < 0) return null;
+
+  if (steps <= 50) {
+    const startIndex = PLAYER_STARTS[color];
+
+    if (typeof startIndex !== 'number') return null;
+
+    return MAIN_PATH[(startIndex + steps) % 52];
+  }
+
+  return HOME_PATHS[color]?.[steps - 51] || null;
+};
+
+const getBasePosition = (color, tokenId) => {
+  const base = BASES[color];
+  const slot = TOKEN_SLOTS[tokenId];
+
+  if (!base || !slot) return null;
+
+  return [base[0] + slot[0], base[1] + slot[1]];
+};
 
 export default function LudoBoard({
   players,
@@ -10,8 +57,147 @@ export default function LudoBoard({
   movableTokens,
   moveToken,
 }) {
+  const [boardWidth, setBoardWidth] = useState(0);
+  const [activeMove, setActiveMove] = useState(null);
+
+  const previousState = useRef(gameState);
+  const animatedProgress = useRef(new Animated.Value(0)).current;
+
+  // Detect a pawn movement.
+  useLayoutEffect(() => {
+    const previous = previousState.current;
+    let detectedMove = null;
+
+    for (const player of gameState.players) {
+      const oldPlayer = previous.players?.find(item => item.id === player.id);
+
+      if (!oldPlayer) continue;
+
+      for (const token of player.tokens) {
+        const oldToken = oldPlayer.tokens?.find(item => item.id === token.id);
+
+        if (!oldToken || token.steps <= oldToken.steps) continue;
+
+        const fromPosition =
+          oldToken.steps === -1
+            ? getBasePosition(player.color, token.id)
+            : getPosition(player.color, oldToken.steps);
+
+        const route = [];
+
+        for (
+          let step = Math.max(oldToken.steps + 1, 0);
+          step <= token.steps;
+          step++
+        ) {
+          const position = getPosition(player.color, step);
+
+          if (position) route.push(position);
+        }
+
+        if (fromPosition && route.length > 0) {
+          detectedMove = {
+            key: `${player.id}-${token.id}`,
+            playerId: player.id,
+            tokenId: token.id,
+            color: player.color,
+            fromPosition,
+            route,
+          };
+
+          break;
+        }
+      }
+
+      if (detectedMove) break;
+    }
+
+    previousState.current = gameState;
+
+    if (detectedMove) {
+      setActiveMove(detectedMove);
+    }
+  }, [gameState]);
+
+  // Start one continuous animation along the complete route.
+  useLayoutEffect(() => {
+    if (!activeMove || boardWidth <= 0) return;
+
+    const cellSize = boardWidth / 15;
+    const pawnSize = cellSize * 0.72;
+
+    const path = [activeMove.fromPosition, ...activeMove.route];
+
+    const xValues = path.map(
+      ([row, col]) => col * cellSize + (cellSize - pawnSize) / 2,
+    );
+
+    const yValues = path.map(
+      ([row, col]) => row * cellSize + (cellSize - pawnSize) / 2,
+    );
+
+    animatedProgress.setValue(0);
+
+    const animation = Animated.timing(animatedProgress, {
+      toValue: path.length - 1,
+      duration: activeMove.route.length * 90,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    });
+
+    animation.start(({ finished }) => {
+      if (finished) {
+        setActiveMove(current =>
+          current?.key === activeMove.key ? null : current,
+        );
+      }
+    });
+
+    return () => animation.stop();
+  }, [activeMove, boardWidth, animatedProgress]);
+
+  const animatingToken = activeMove
+    ? {
+        playerId: activeMove.playerId,
+        tokenId: activeMove.tokenId,
+      }
+    : null;
+
+  const cellSize = boardWidth / 15;
+  const pawnSize = cellSize * 0.72;
+
+  const path = activeMove
+    ? [activeMove.fromPosition, ...activeMove.route]
+    : [
+        [0, 0],
+        [0, 0],
+      ];
+
+  const xValues = path.map(
+    ([row, col]) => col * cellSize + (cellSize - pawnSize) / 2,
+  );
+
+  const yValues = path.map(
+    ([row, col]) => row * cellSize + (cellSize - pawnSize) / 2,
+  );
+
+  const inputRange = path.map((_, index) => index);
+
+  const translateX = animatedProgress.interpolate({
+    inputRange,
+    outputRange: xValues,
+  });
+
+  const translateY = animatedProgress.interpolate({
+    inputRange,
+    outputRange: yValues,
+  });
+
   return (
-    <View style={styles.board}>
+    <View
+      style={styles.board}
+      onLayout={event => setBoardWidth(event.nativeEvent.layout.width)}
+    >
       {Array.from({ length: 15 }, (_, r) => (
         <View key={r} style={styles.boardRow}>
           {Array.from({ length: 15 }, (_, c) => (
@@ -23,14 +209,31 @@ export default function LudoBoard({
               gameState={gameState}
               movableTokens={movableTokens}
               moveToken={moveToken}
+              animatingToken={animatingToken}
             />
           ))}
         </View>
       ))}
 
-      <View style={styles.centerOverlay}>
+      <View pointerEvents="none" style={styles.centerOverlay}>
         <CenterFinish />
       </View>
+
+      {activeMove && boardWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.animatedPawn,
+            {
+              width: pawnSize,
+              height: pawnSize,
+              transform: [{ translateX }, { translateY }],
+            },
+          ]}
+        >
+          <TokenPawn color={COLORS[activeMove.color]} canMove={false} />
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -41,11 +244,14 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderWidth: 1.5,
     borderColor: '#111111',
+    overflow: 'visible',
   },
+
   boardRow: {
     flex: 1,
     flexDirection: 'row',
   },
+
   centerOverlay: {
     position: 'absolute',
     left: '40%',
@@ -54,5 +260,13 @@ const styles = StyleSheet.create({
     bottom: '40%',
     borderWidth: 0.5,
     borderColor: '#111111',
+  },
+
+  animatedPawn: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    zIndex: 100,
+    elevation: 20,
   },
 });

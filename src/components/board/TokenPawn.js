@@ -6,7 +6,7 @@ export default function TokenPawn({ color, canMove, onPress, pawnStyle }) {
     <TouchableOpacity
       activeOpacity={0.7}
       disabled={!canMove}
-      onPress={onPress}
+      onPressIn={onPress}
       style={[styles.tokenPawn, canMove && styles.movableToken, pawnStyle]}
     >
       <View style={[styles.pawnBase, { backgroundColor: color }]} />
