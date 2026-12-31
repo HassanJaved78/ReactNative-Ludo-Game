@@ -206,11 +206,13 @@ export default function BoardCell({
               animatingToken.playerId === player.id &&
               animatingToken.tokenId === token.id
             ) && (
-              <TokenPawn
-                color={base.color}
-                canMove={canMove}
-                onPress={() => moveToken(token.id)}
-              />
+              <View style={styles.homePawnContainer}>
+                <TokenPawn
+                  color={base.color}
+                  canMove={canMove}
+                  onPress={() => moveToken(token.id)}
+                />
+              </View>
             )}
         </View>
       );
@@ -283,6 +285,12 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
 
+  homePawnContainer: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   centerCell: {
     flex: 1,
     backgroundColor: C.white,

@@ -20,7 +20,6 @@ The game brings the traditional Ludo experience to mobile with interactive gamep
 - 🛡️ Safe spots
 - 🏆 Individual and team victory detection
 - 🔄 Game reset functionality
-- 🧪 Developer testing panel for game logic
 
 ### 🛠️ Built With
 

@@ -1,14 +1,17 @@
 import { create } from 'zustand';
 
 import { createInitialGameState } from '../game/gameConfig';
-import { PLAYER_STARTS } from '../game/boardConfig';
-
 import { rollGameDice, getMovableTokens, playToken } from '../game/gameEngine';
-
 import { advanceTurn } from '../game/turnLogic';
+import {
+  PLAYER_STARTS,
+  MAIN_PATH,
+  HOME_PATHS,
+  SAFE_SPOTS,
+  getPlayerPosition,
+} from '../game/boardConfig';
 
-import { MAIN_PATH, HOME_PATHS } from '../game/boardConfig';
-import { moveToken as updateToken } from '../game/movement';
+import { playSound } from '../game/soundManager';
 
 const getStepsForPosition = (color, position) => {
   if (
@@ -23,17 +26,48 @@ const getStepsForPosition = (color, position) => {
   return (position - PLAYER_STARTS[color] + 52) % 52;
 };
 
+const isSafeSpot = (color, steps) => {
+  const position = getPlayerPosition(color, steps);
+
+  if (!position) return false;
+
+  return SAFE_SPOTS.some(
+    spot => spot[0] === position[0] && spot[1] === position[1],
+  );
+};
+
+const didCapturePawn = (previousPlayers, updatedPlayers, movingPlayerId) => {
+  return updatedPlayers.some(updatedPlayer => {
+    if (updatedPlayer.id === movingPlayerId) return false;
+
+    const previousPlayer = previousPlayers.find(
+      player => player.id === updatedPlayer.id,
+    );
+
+    if (!previousPlayer) return false;
+
+    return updatedPlayer.tokens.some((token, index) => {
+      const previousToken = previousPlayer.tokens[index];
+
+      return previousToken && previousToken.steps !== -1 && token.steps === -1;
+    });
+  });
+};
+
 export const useGameStore = create((set, get) => ({
   gameState: createInitialGameState('4_players'),
   movableTokens: [],
   testResult: '',
 
-  startGame: modeId =>
+  startGame: modeId => {
+    playSound('start');
+
     set({
       gameState: createInitialGameState(modeId),
       movableTokens: [],
       testResult: '',
-    }),
+    });
+  },
 
   rollDice: () => {
     const currentState = get().gameState;
@@ -41,6 +75,9 @@ export const useGameStore = create((set, get) => ({
     if (currentState.winner) return;
 
     const updatedState = rollGameDice(currentState);
+    if (updatedState !== currentState) {
+      playSound('dice');
+    }
     const availableTokens = getMovableTokens(updatedState);
 
     set({
@@ -74,7 +111,49 @@ export const useGameStore = create((set, get) => ({
 
     if (currentState.winner) return;
 
+    const currentPlayer = currentState.players[currentState.currentPlayerIndex];
+
+    if (!currentPlayer) return;
+
+    const previousToken = currentPlayer.tokens.find(
+      token => token.id === tokenId,
+    );
+
     const updatedState = playToken(currentState, tokenId);
+
+    // Invalid move: do not play a sound.
+    if (updatedState === currentState) return;
+
+    const updatedPlayer = updatedState.players.find(
+      player => player.id === currentPlayer.id,
+    );
+
+    const updatedToken = updatedPlayer?.tokens.find(
+      token => token.id === tokenId,
+    );
+
+    const captured = didCapturePawn(
+      currentState.players,
+      updatedState.players,
+      currentPlayer.id,
+    );
+
+    const reachedSafeSpot =
+      previousToken &&
+      updatedToken &&
+      !isSafeSpot(currentPlayer.color, previousToken.steps) &&
+      isSafeSpot(currentPlayer.color, updatedToken.steps);
+
+    // Play only the most important sound for this move.
+    if (updatedState.winner && !currentState.winner) {
+      playSound('win');
+    } else if (captured) {
+      playSound('capture');
+    } else if (reachedSafeSpot) {
+      playSound('safe');
+    } else {
+      playSound('move');
+    }
 
     set({
       gameState: updatedState,
@@ -85,6 +164,7 @@ export const useGameStore = create((set, get) => ({
 
   resetGame: () => {
     const modeId = get().gameState.modeId;
+    playSound('start');
 
     set({
       gameState: createInitialGameState(modeId),

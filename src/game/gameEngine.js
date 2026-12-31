@@ -48,12 +48,6 @@ export const playToken = (gameState, tokenId) => {
   }
 
   const movedToken = updateToken(selectedToken, gameState.diceValue);
-  console.log('MOVEMENT DEBUG:', {
-    color: currentPlayer.color,
-    previousSteps: selectedToken.steps,
-    diceValue: gameState.diceValue,
-    newSteps: movedToken.steps,
-  });
 
   let updatedPlayers = gameState.players.map(player => {
     if (player.id !== currentPlayer.id) return player;
@@ -90,14 +84,10 @@ export const playToken = (gameState, tokenId) => {
     };
   }
 
-  // A capture or a six gives another turn.
-  if (capturedTokens.length > 0 || gameState.diceValue === 6) {
-    return {
-      ...updatedState,
-      isDiceRolled: false,
-      diceValue: null,
-    };
-  }
+  const pocketedPawn = movedToken.isFinished || movedToken.steps === 56;
 
-  return advanceTurn(updatedState);
+  const getsAnotherTurn =
+    capturedTokens.length > 0 || gameState.diceValue === 6 || pocketedPawn;
+
+  return advanceTurn(updatedState, getsAnotherTurn);
 };

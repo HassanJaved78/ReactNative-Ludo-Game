@@ -46,7 +46,7 @@ export const GAME_MODES = {
   TWO_VS_TWO: {
     id: '2vs2',
     name: '2 vs 2',
-    players: ['red', 'yellow', 'blue', 'green'],
+    players: ['red', 'blue', 'yellow', 'green'],
     teams: {
       red: 'team1',
       yellow: 'team1',

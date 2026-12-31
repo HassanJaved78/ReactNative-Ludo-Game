@@ -51,6 +51,43 @@ const getBasePosition = (color, tokenId) => {
   return [base[0] + slot[0], base[1] + slot[1]];
 };
 
+const HomeCircles = ({ boardWidth }) => {
+  if (!boardWidth) return null;
+
+  // Exclude the board's left and right borders.
+  const cellSize = (boardWidth - 3) / 15;
+  const circleSize = cellSize * 1.1;
+
+  return (
+    <>
+      {Object.entries(BASES).map(([color, [baseRow, baseCol]]) =>
+        TOKEN_SLOTS.map(([slotRow, slotCol], index) => {
+          const centerX = (baseCol + slotCol + 0.5) * cellSize;
+          const centerY = (baseRow + slotRow + 0.5) * cellSize;
+
+          return (
+            <View
+              key={`${color}-${index}`}
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: centerX - circleSize / 2,
+                top: centerY - circleSize / 2,
+                width: circleSize,
+                height: circleSize,
+                borderRadius: circleSize / 2,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1.5,
+                borderColor: COLORS[color],
+                zIndex: 1,
+              }}
+            />
+          );
+        }),
+      )}
+    </>
+  );
+};
 export default function LudoBoard({
   players,
   gameState,
@@ -215,6 +252,7 @@ export default function LudoBoard({
         </View>
       ))}
 
+      <HomeCircles boardWidth={boardWidth} />
       <View pointerEvents="none" style={styles.centerOverlay}>
         <CenterFinish />
       </View>

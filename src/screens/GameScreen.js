@@ -1,15 +1,17 @@
 import React, { useEffect } from 'react';
 
-import { View, StyleSheet, StatusBar } from 'react-native';
+import { View, StyleSheet, StatusBar, BackHandler } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { useGameStore } from '../store/gameStore';
-
 import LudoBoard from '../components/board/LudoBoard';
 import GameHeader from '../components/game/GameHeader';
 import TurnIndicator from '../components/game/TurnIndicator';
 import PlayerDice from '../components/game/PlayerDice';
+
+import ConfirmModal from '../components/game/ConfirmModal';
 
 // import DeveloperTestPanel from '../components/game/DeveloperTestPanel';
 
@@ -20,6 +22,10 @@ export default function GameScreen({ navigation }) {
   const rollDice = useGameStore(state => state.rollDice);
   const moveToken = useGameStore(state => state.moveToken);
   const resetGame = useGameStore(state => state.resetGame);
+
+  const [confirmation, setConfirmation] = React.useState(null);
+
+  const allowLeave = React.useRef(false);
 
   // Automatically open the winner screen when the game finishes.
   useEffect(() => {
@@ -36,6 +42,52 @@ export default function GameScreen({ navigation }) {
     name: player.color.toUpperCase(),
     playerIndex: index,
   }));
+
+  const confirmLeaveGame = React.useCallback(() => {
+    setConfirmation('leave');
+  }, []);
+
+  const handleConfirmation = () => {
+    if (confirmation === 'reset') {
+      setConfirmation(null);
+      resetGame();
+      return;
+    }
+
+    if (confirmation === 'leave') {
+      setConfirmation(null);
+      allowLeave.current = true;
+      navigation.goBack();
+    }
+  };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const backAction = () => {
+        confirmLeaveGame();
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        backAction,
+      );
+
+      const unsubscribe = navigation.addListener('beforeRemove', event => {
+        if (allowLeave.current || event.data.action.type === 'REPLACE') {
+          return;
+        }
+
+        event.preventDefault();
+        confirmLeaveGame();
+      });
+
+      return () => {
+        subscription.remove();
+        unsubscribe();
+      };
+    }, [navigation, confirmLeaveGame]),
+  );
 
   const currentPlayer = players[gameState.currentPlayerIndex];
 
@@ -75,7 +127,10 @@ export default function GameScreen({ navigation }) {
     <SafeAreaView style={styles.container}>
       <StatusBar backgroundColor="#FFFFFF" barStyle="dark-content" />
 
-      <GameHeader navigation={navigation} onReset={resetGame} />
+      <GameHeader
+        onBack={confirmLeaveGame}
+        onReset={() => setConfirmation('reset')}
+      />
 
       <TurnIndicator
         player={currentPlayer}
@@ -108,6 +163,21 @@ export default function GameScreen({ navigation }) {
           <View style={styles.playerSlot}>{renderPlayerDice('yellow')}</View>
         </View>
       </View>
+
+      <ConfirmModal
+        visible={confirmation !== null}
+        title={confirmation === 'reset' ? 'Reset Game?' : 'Leave Game?'}
+        message={
+          confirmation === 'reset'
+            ? 'Are you sure you want to restart? All current game progress will be lost.'
+            : 'Are you sure you want to leave? Your current game progress will be lost.'
+        }
+        confirmText={confirmation === 'reset' ? 'Reset Game' : 'Leave Game'}
+        cancelText="Stay"
+        destructive
+        onCancel={() => setConfirmation(null)}
+        onConfirm={handleConfirmation}
+      />
     </SafeAreaView>
   );
 }
