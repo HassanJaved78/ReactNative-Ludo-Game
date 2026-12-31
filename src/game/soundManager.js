@@ -37,13 +37,13 @@ const playLoadedSound = key => {
 
   if (!sound || !loaded[key]) return;
 
-  sound.stop(() => {
-    sound.setCurrentTime(0);
-    sound.play(success => {
-      if (!success) {
-        console.log(`Sound playback failed: ${key}`);
-      }
-    });
+  sound.stop();
+  sound.setCurrentTime(0);
+
+  sound.play(success => {
+    if (!success) {
+      console.log(`Sound playback failed: ${key}`);
+    }
   });
 };
 

@@ -22,8 +22,10 @@ export default function GameScreen({ navigation }) {
   const rollDice = useGameStore(state => state.rollDice);
   const moveToken = useGameStore(state => state.moveToken);
   const resetGame = useGameStore(state => state.resetGame);
+  const skipTurn = useGameStore(state => state.skipTurn);
 
   const [confirmation, setConfirmation] = React.useState(null);
+  const [secondsRemaining, setSecondsRemaining] = React.useState(30);
 
   const allowLeave = React.useRef(false);
 
@@ -60,6 +62,33 @@ export default function GameScreen({ navigation }) {
       navigation.goBack();
     }
   };
+
+  // 30-second turn timer
+  useEffect(() => {
+    setSecondsRemaining(30);
+
+    if (gameState.winner) return;
+
+    let remaining = 30;
+
+    const interval = setInterval(() => {
+      remaining -= 1;
+
+      setSecondsRemaining(Math.max(remaining, 0));
+
+      if (remaining <= 0) {
+        clearInterval(interval);
+        skipTurn();
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [
+    gameState.currentPlayerIndex,
+    gameState.players,
+    gameState.winner,
+    skipTurn,
+  ]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -105,6 +134,11 @@ export default function GameScreen({ navigation }) {
         isDiceRolled={gameState.isDiceRolled}
         winner={gameState.winner}
         onRollDice={rollDice}
+        timerProgress={
+          player?.playerIndex === gameState.currentPlayerIndex
+            ? secondsRemaining / 30
+            : null
+        }
       />
     );
   };

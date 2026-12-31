@@ -50,3 +50,19 @@ export const advanceTurn = (gameState, forceAnotherTurn = false) => {
     diceValue: null,
   };
 };
+
+export const skipTurn = gameState => {
+  if (!gameState || gameState.winner) return gameState;
+
+  const nextPlayerIndex = getNextPlayerIndex(
+    gameState.currentPlayerIndex,
+    gameState.players,
+  );
+
+  return {
+    ...gameState,
+    currentPlayerIndex: nextPlayerIndex,
+    isDiceRolled: false,
+    diceValue: null,
+  };
+};

@@ -88,6 +88,7 @@ const HomeCircles = ({ boardWidth }) => {
     </>
   );
 };
+
 export default function LudoBoard({
   players,
   gameState,
@@ -97,66 +98,57 @@ export default function LudoBoard({
   const [boardWidth, setBoardWidth] = useState(0);
   const [activeMove, setActiveMove] = useState(null);
 
-  const previousState = useRef(gameState);
   const animatedProgress = useRef(new Animated.Value(0)).current;
 
-  // Detect a pawn movement.
-  useLayoutEffect(() => {
-    const previous = previousState.current;
-    let detectedMove = null;
+  const handleMoveToken = tokenId => {
+    if (activeMove) return;
 
-    for (const player of gameState.players) {
-      const oldPlayer = previous.players?.find(item => item.id === player.id);
+    const currentPlayer = gameState.players[gameState.currentPlayerIndex];
 
-      if (!oldPlayer) continue;
+    const token = currentPlayer?.tokens.find(item => item.id === tokenId);
 
-      for (const token of player.tokens) {
-        const oldToken = oldPlayer.tokens?.find(item => item.id === token.id);
+    if (!token || !movableTokens.includes(tokenId)) return;
 
-        if (!oldToken || token.steps <= oldToken.steps) continue;
+    const targetSteps =
+      token.steps === -1 ? 0 : token.steps + gameState.diceValue;
 
-        const fromPosition =
-          oldToken.steps === -1
-            ? getBasePosition(player.color, token.id)
-            : getPosition(player.color, oldToken.steps);
+    if (targetSteps > 56) return;
 
-        const route = [];
+    const fromPosition =
+      token.steps === -1
+        ? getBasePosition(currentPlayer.color, token.id)
+        : getPosition(currentPlayer.color, token.steps);
 
-        for (
-          let step = Math.max(oldToken.steps + 1, 0);
-          step <= token.steps;
-          step++
-        ) {
-          const position = getPosition(player.color, step);
+    const route = [];
 
-          if (position) route.push(position);
-        }
-
-        if (fromPosition && route.length > 0) {
-          detectedMove = {
-            key: `${player.id}-${token.id}`,
-            playerId: player.id,
-            tokenId: token.id,
-            color: player.color,
-            fromPosition,
-            route,
-          };
-
-          break;
-        }
-      }
-
-      if (detectedMove) break;
+    for (let step = Math.max(token.steps + 1, 0); step <= targetSteps; step++) {
+      const position = getPosition(currentPlayer.color, step);
+      if (position) route.push(position);
     }
 
-    previousState.current = gameState;
+    if (!fromPosition || route.length === 0) return;
 
-    if (detectedMove) {
-      setActiveMove(detectedMove);
-    }
-  }, [gameState]);
+    const newMove = {
+      key: `${currentPlayer.id}-${token.id}`,
+      playerId: currentPlayer.id,
+      tokenId: token.id,
+      color: currentPlayer.color,
+      fromPosition,
+      route,
+    };
 
-  // Start one continuous animation along the complete route.
+    animatedProgress.stopAnimation();
+    animatedProgress.setValue(0);
+
+    // Hide the original pawn and prepare the animated pawn first.
+    setActiveMove(newMove);
+
+    // Update the actual game state after the first render.
+    requestAnimationFrame(() => {
+      moveToken(tokenId);
+    });
+  };
+
   useLayoutEffect(() => {
     if (!activeMove || boardWidth <= 0) return;
 
@@ -193,18 +185,20 @@ export default function LudoBoard({
     return () => animation.stop();
   }, [activeMove, boardWidth, animatedProgress]);
 
-  const animatingToken = activeMove
+  const displayMove = activeMove;
+
+  const animatingToken = displayMove
     ? {
-        playerId: activeMove.playerId,
-        tokenId: activeMove.tokenId,
+        playerId: displayMove.playerId,
+        tokenId: displayMove.tokenId,
       }
     : null;
 
   const cellSize = boardWidth / 15;
   const pawnSize = cellSize * 0.72;
 
-  const path = activeMove
-    ? [activeMove.fromPosition, ...activeMove.route]
+  const path = displayMove
+    ? [displayMove.fromPosition, ...displayMove.route]
     : [
         [0, 0],
         [0, 0],
@@ -245,7 +239,7 @@ export default function LudoBoard({
               players={players}
               gameState={gameState}
               movableTokens={movableTokens}
-              moveToken={moveToken}
+              moveToken={handleMoveToken}
               animatingToken={animatingToken}
             />
           ))}
@@ -257,7 +251,7 @@ export default function LudoBoard({
         <CenterFinish />
       </View>
 
-      {activeMove && boardWidth > 0 && (
+      {displayMove && boardWidth > 0 && (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -265,11 +259,15 @@ export default function LudoBoard({
             {
               width: pawnSize,
               height: pawnSize,
-              transform: [{ translateX }, { translateY }],
+
+              left: activeMove ? 0 : xValues[0],
+              top: activeMove ? 0 : yValues[0],
+
+              transform: activeMove ? [{ translateX }, { translateY }] : [],
             },
           ]}
         >
-          <TokenPawn color={COLORS[activeMove.color]} canMove={false} />
+          <TokenPawn color={COLORS[displayMove.color]} canMove={false} />
         </Animated.View>
       )}
     </View>

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { createInitialGameState } from '../game/gameConfig';
 import { rollGameDice, getMovableTokens, playToken } from '../game/gameEngine';
-import { advanceTurn } from '../game/turnLogic';
+import { advanceTurn, skipTurn as skipCurrentTurn } from '../game/turnLogic';
 import {
   PLAYER_STARTS,
   MAIN_PATH,
@@ -104,6 +104,20 @@ export const useGameStore = create((set, get) => ({
         }
       }, 1500);
     }
+  },
+
+  skipTurn: () => {
+    const currentState = get().gameState;
+
+    if (!currentState || currentState.winner) return;
+
+    const updatedState = skipCurrentTurn(currentState);
+
+    set({
+      gameState: updatedState,
+      movableTokens: [],
+      testResult: '',
+    });
   },
 
   moveToken: tokenId => {

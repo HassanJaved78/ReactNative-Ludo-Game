@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import Dice from '../dice/Dice';
 
 const PLAYER_COLORS = {
@@ -23,6 +23,7 @@ export default function PlayerDice({
   isDiceRolled,
   winner,
   onRollDice,
+  timerProgress,
 }) {
   const arrowAnimation = useRef(new Animated.Value(0)).current;
 
@@ -49,7 +50,6 @@ export default function PlayerDice({
     );
 
     animation.start();
-
     return () => animation.stop();
   }, [isCurrentPlayer, winner, arrowAnimation]);
 
@@ -57,7 +57,6 @@ export default function PlayerDice({
 
   const color = player.color.toLowerCase();
   const activeColor = PLAYER_COLORS[color] || '#333333';
-
   const disabled = !isCurrentPlayer || isDiceRolled || !!winner;
 
   const teamLabel =
@@ -96,6 +95,7 @@ export default function PlayerDice({
           onPress={onRollDice}
           color={activeColor}
           activeColor={isCurrentPlayer && !winner ? activeColor : null}
+          timerProgress={isCurrentPlayer && !winner ? timerProgress : null}
         />
       </View>
 
@@ -129,6 +129,7 @@ const styles = StyleSheet.create({
     marginTop: -12.5,
     zIndex: 10,
   },
+
   teamBadge: {
     marginTop: 3,
     paddingHorizontal: 8,
