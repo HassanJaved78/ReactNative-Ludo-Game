@@ -567,6 +567,16 @@ For public distribution, create a properly signed release APK or Android App Bun
 
 ---
 
+## Screenshots
+
+Here are some screenshots of the Ludo Game application.
+
+### Game Screen
+
+![Ludo Game Board](screenshots/game-screen.jpeg)
+
+---
+
 ## Future Improvements
 
 Potential future additions include:
